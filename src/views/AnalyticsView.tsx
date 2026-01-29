@@ -1,7 +1,7 @@
-import { Card, CardContent, CardHeader, CardTitle } from "src/components/ui/card";
-import { ScrollArea } from "src/components/ui/scroll-area";
-import { ActivityChart } from "src/components/dashboard/ActivityChart";
-import { EmojiList } from "src/components/dashboard/EmojiList";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { ActivityChart } from "@/components/dashboard/ActivityChart";
+import { EmojiList } from "@/components/dashboard/EmojiList";
 import type {
   HourlyStats,
   DayOfWeekStats,

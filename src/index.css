@@ -5,7 +5,8 @@
 
 @theme inline {
   --font-sans: "Inter", system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono);
+  --font-mono: ui-monospace, monospace;
+  --font-emoji: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Android Emoji", sans-serif;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -221,4 +222,74 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.emoji {
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Android Emoji", sans-serif;
+  font-style: normal;
+  font-weight: normal;
+  line-height: 1;
+}
+
+/* Achievement card holographic effect for legendary */
+.achievement-legendary {
+  position: relative;
+  background: linear-gradient(
+    135deg,
+    color(display-p3 0.15 0.12 0.08) 0%,
+    color(display-p3 0.12 0.10 0.06) 50%,
+    color(display-p3 0.15 0.12 0.08) 100%
+  );
+}
+
+.achievement-legendary::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(
+    135deg,
+    color(display-p3 1 0.84 0) 0%,
+    color(display-p3 1 0.65 0) 25%,
+    color(display-p3 1 0.84 0) 50%,
+    color(display-p3 0.85 0.65 0.13) 75%,
+    color(display-p3 1 0.84 0) 100%
+  );
+  border-radius: inherit;
+  z-index: -1;
+  animation: legendary-glow 3s ease-in-out infinite;
+}
+
+@keyframes legendary-glow {
+  0%, 100% {
+    opacity: 0.7;
+    filter: blur(4px);
+  }
+  50% {
+    opacity: 1;
+    filter: blur(8px);
+  }
+}
+
+.achievement-holo-shine {
+  background: linear-gradient(
+    105deg,
+    transparent 20%,
+    color(display-p3 1 1 1 / 0.1) 30%,
+    color(display-p3 1 0.9 0.5 / 0.15) 40%,
+    color(display-p3 0.5 1 0.8 / 0.1) 50%,
+    color(display-p3 0.5 0.8 1 / 0.1) 60%,
+    color(display-p3 1 0.5 0.8 / 0.1) 70%,
+    transparent 80%
+  );
+  background-size: 200% 200%;
+  animation: holo-shine 4s linear infinite;
+}
+
+@keyframes holo-shine {
+  0% {
+    background-position: 200% 50%;
+  }
+  100% {
+    background-position: -200% 50%;
+  }
 }

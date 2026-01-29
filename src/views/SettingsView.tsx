@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import { RefreshCw, Download, CheckCircle, AlertCircle, Loader2, FolderOpen } from "lucide-react";
-import { Button } from "src/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "src/components/ui/card";
-import { ScrollArea } from "src/components/ui/scroll-area";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface UpdateStatus {
   status:
@@ -165,8 +165,7 @@ export function SettingsView() {
                   size="sm"
                   variant="ghost"
                   onClick={() => {
-                    // Open in Finder
-                    window.open(`file://${updatePath}`);
+                    window.electron.updater.openUpdateFolder();
                   }}
                 >
                   <FolderOpen className="h-4 w-4" />

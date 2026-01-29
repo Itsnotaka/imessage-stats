@@ -1,12 +1,14 @@
-import { useState, useMemo } from 'react'
+import { useState, useMemo, useEffect, useRef } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { LayoutDashboard, Users, BarChart3, Settings } from 'lucide-react'
+import { LayoutDashboard, Users, BarChart3, Settings, Download, Trophy } from 'lucide-react'
+import { toast } from 'sonner'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui/tabs'
 import { OverviewView } from './views/OverviewView'
 import { ContactsView } from './views/ContactsView'
 import { ContactDetailView } from './views/ContactDetailView'
 import { AnalyticsView } from './views/AnalyticsView'
 import { SettingsView } from './views/SettingsView'
+import { AchievementsView } from './views/AchievementsView'
 import {
   usePermissions,
   useStats,
@@ -16,7 +18,7 @@ import {
   type ResolvedContact
 } from './lib/queries'
 
-type TabValue = 'overview' | 'contacts' | 'analytics' | 'settings'
+type TabValue = 'overview' | 'contacts' | 'analytics' | 'achievements' | 'settings'
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<TabValue>('overview')
@@ -34,6 +36,64 @@ export default function App() {
     if (!selectedContact || !resolvedContacts) return null
     return resolvedContacts.find((c: ResolvedContact) => c.contact === selectedContact) || null
   }, [selectedContact, resolvedContacts])
+
+  // Update notification toast
+  const updateToastId = useRef<string | number | null>(null)
+  
+  useEffect(() => {
+    const unsubscribe = window.electron.updater.onStatus((status: unknown) => {
+      const updateStatus = status as { status: string; info?: { version: string } }
+      
+      if (updateStatus.status === 'available' && updateStatus.info?.version) {
+        // Dismiss any existing update toast
+        if (updateToastId.current) {
+          toast.dismiss(updateToastId.current)
+        }
+        
+        // Show persistent update toast
+        updateToastId.current = toast(
+          `Update v${updateStatus.info.version} available`,
+          {
+            description: 'A new version is ready to download',
+            duration: Infinity,
+            icon: <Download className="h-4 w-4" />,
+            action: {
+              label: 'View',
+              onClick: () => setActiveTab('settings'),
+            },
+          }
+        )
+      } else if (updateStatus.status === 'downloaded') {
+        if (updateToastId.current) {
+          toast.dismiss(updateToastId.current)
+        }
+        
+        updateToastId.current = toast.success(
+          'Update ready to install',
+          {
+            description: 'Restart to apply the update',
+            duration: Infinity,
+            action: {
+              label: 'Install',
+              onClick: () => window.electron.updater.install(),
+            },
+          }
+        )
+      } else if (updateStatus.status === 'not-available') {
+        if (updateToastId.current) {
+          toast.dismiss(updateToastId.current)
+          updateToastId.current = null
+        }
+      }
+    })
+
+    // Check for updates on mount (only in production)
+    window.electron.updater.check().catch(() => {
+      // Silently fail if no updates directory exists
+    })
+
+    return unsubscribe
+  }, [])
 
   const handleSelectContact = (contact: string) => {
     setSelectedContact(contact)
@@ -146,6 +206,10 @@ export default function App() {
                 <BarChart3 className="h-4 w-4" />
                 Analytics
               </TabsTrigger>
+              <TabsTrigger value="achievements" className="gap-2">
+                <Trophy className="h-4 w-4" />
+                Achievements
+              </TabsTrigger>
               <TabsTrigger value="settings" className="gap-2">
                 <Settings className="h-4 w-4" />
                 Settings
@@ -188,6 +252,10 @@ export default function App() {
               wrapped={wrapped}
               words={words || []}
             />
+          </TabsContent>
+
+          <TabsContent value="achievements" className="h-full">
+            <AchievementsView stats={stats} wrapped={wrapped} />
           </TabsContent>
 
           <TabsContent value="settings" className="h-full">

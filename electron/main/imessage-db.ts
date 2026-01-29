@@ -775,6 +775,7 @@ export interface PhotoSent {
   date: string;
   contact: string;
   mime_type: string;
+  is_from_me: boolean;
 }
 
 export async function getPhotosSent(contact?: string): Promise<PhotoSent[]> {
@@ -787,27 +788,85 @@ export async function getPhotosSent(contact?: string): Promise<PhotoSent[]> {
         a.filename,
         datetime(m.date/1000000000 + 978307200, 'unixepoch', 'localtime') as date,
         COALESCE(h.id, 'Unknown') as contact,
-        a.mime_type
+        a.mime_type,
+        m.is_from_me
       FROM attachment a
       JOIN message_attachment_join maj ON a.ROWID = maj.attachment_id
       JOIN message m ON maj.message_id = m.ROWID
       LEFT JOIN handle h ON m.handle_id = h.ROWID
       WHERE a.mime_type LIKE 'image/%'
-        AND m.is_from_me = 1
     `;
 
     if (contact) {
       query += ` AND h.id LIKE ?`;
     }
 
-    query += ` ORDER BY m.date DESC LIMIT 100`;
+    query += ` ORDER BY m.date DESC LIMIT 200`;
 
     const photos = contact
-      ? (db.prepare(query).all(`%${contact}%`) as PhotoSent[])
-      : (db.prepare(query).all() as PhotoSent[]);
+      ? (db.prepare(query).all(`%${contact}%`) as { filename: string; date: string; contact: string; mime_type: string; is_from_me: number }[])
+      : (db.prepare(query).all() as { filename: string; date: string; contact: string; mime_type: string; is_from_me: number }[]);
 
     db.close();
-    return photos;
+    return photos.map(p => ({
+      ...p,
+      is_from_me: p.is_from_me === 1
+    }));
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
+
+export interface ContactMedia {
+  sent: number;
+  received: number;
+  images: number;
+  videos: number;
+  audio: number;
+  other: number;
+}
+
+export async function getContactMediaStats(contact: string): Promise<ContactMedia> {
+  const db = getDb();
+  if (!db) throw new Error("Cannot access database");
+
+  try {
+    const stats = db
+      .prepare(`
+      SELECT
+        SUM(CASE WHEN m.is_from_me = 1 THEN 1 ELSE 0 END) as sent,
+        SUM(CASE WHEN m.is_from_me = 0 THEN 1 ELSE 0 END) as received,
+        SUM(CASE WHEN a.mime_type LIKE 'image/%' THEN 1 ELSE 0 END) as images,
+        SUM(CASE WHEN a.mime_type LIKE 'video/%' THEN 1 ELSE 0 END) as videos,
+        SUM(CASE WHEN a.mime_type LIKE 'audio/%' THEN 1 ELSE 0 END) as audio,
+        SUM(CASE WHEN a.mime_type NOT LIKE 'image/%' AND a.mime_type NOT LIKE 'video/%' AND a.mime_type NOT LIKE 'audio/%' THEN 1 ELSE 0 END) as other
+      FROM attachment a
+      JOIN message_attachment_join maj ON a.ROWID = maj.attachment_id
+      JOIN message m ON maj.message_id = m.ROWID
+      LEFT JOIN handle h ON m.handle_id = h.ROWID
+      WHERE h.id LIKE ?
+        AND a.filename IS NOT NULL
+    `)
+      .get(`%${contact}%`) as {
+      sent: number;
+      received: number;
+      images: number;
+      videos: number;
+      audio: number;
+      other: number;
+    } | undefined;
+
+    db.close();
+
+    return {
+      sent: stats?.sent || 0,
+      received: stats?.received || 0,
+      images: stats?.images || 0,
+      videos: stats?.videos || 0,
+      audio: stats?.audio || 0,
+      other: stats?.other || 0,
+    };
   } catch (e) {
     db.close();
     throw e;
@@ -921,6 +980,205 @@ export async function getRestaurantRecommendations(): Promise<RestaurantRec[]> {
 
     db.close();
     return messages;
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
+
+// Enhanced attachment and link types
+export interface Attachment {
+  id: number;
+  filename: string;
+  filepath: string;
+  mimeType: string;
+  size: number;
+  date: string;
+  contact: string;
+  isFromMe: boolean;
+}
+
+export async function getAttachments(limit = 100, offset = 0): Promise<Attachment[]> {
+  const db = getDb();
+  if (!db) throw new Error("Cannot access database");
+
+  try {
+    const attachments = db
+      .prepare(
+        `
+      SELECT 
+        a.ROWID as id,
+        a.filename,
+        a.mime_type as mimeType,
+        a.total_bytes as size,
+        datetime(m.date/1000000000 + 978307200, 'unixepoch', 'localtime') as date,
+        COALESCE(h.id, 'Unknown') as contact,
+        m.is_from_me as isFromMe
+      FROM attachment a
+      JOIN message_attachment_join maj ON a.ROWID = maj.attachment_id
+      JOIN message m ON maj.message_id = m.ROWID
+      LEFT JOIN handle h ON m.handle_id = h.ROWID
+      WHERE a.filename IS NOT NULL
+      ORDER BY m.date DESC
+      LIMIT ? OFFSET ?
+    `
+      )
+      .all(limit, offset) as {
+      id: number;
+      filename: string;
+      mimeType: string;
+      size: number;
+      date: string;
+      contact: string;
+      isFromMe: number;
+    }[];
+
+    db.close();
+
+    return attachments.map((a) => ({
+      id: a.id,
+      filename: a.filename ? a.filename.split("/").pop() || a.filename : "Unknown",
+      filepath: a.filename || "",
+      mimeType: a.mimeType || "application/octet-stream",
+      size: a.size || 0,
+      date: a.date,
+      contact: a.contact,
+      isFromMe: a.isFromMe === 1,
+    }));
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
+
+export interface AttachmentStats {
+  totalCount: number;
+  imageCount: number;
+  videoCount: number;
+  audioCount: number;
+  documentCount: number;
+  otherCount: number;
+  totalSize: number;
+}
+
+export async function getAttachmentStats(): Promise<AttachmentStats> {
+  const db = getDb();
+  if (!db) throw new Error("Cannot access database");
+
+  try {
+    const stats = db
+      .prepare(
+        `
+      SELECT
+        COUNT(*) as totalCount,
+        SUM(CASE WHEN mime_type LIKE 'image/%' THEN 1 ELSE 0 END) as imageCount,
+        SUM(CASE WHEN mime_type LIKE 'video/%' THEN 1 ELSE 0 END) as videoCount,
+        SUM(CASE WHEN mime_type LIKE 'audio/%' THEN 1 ELSE 0 END) as audioCount,
+        SUM(CASE WHEN mime_type LIKE 'application/pdf' OR mime_type LIKE 'application/msword%' OR mime_type LIKE 'application/vnd%' THEN 1 ELSE 0 END) as documentCount,
+        SUM(total_bytes) as totalSize
+      FROM attachment
+      WHERE filename IS NOT NULL
+    `
+      )
+      .get() as {
+      totalCount: number;
+      imageCount: number;
+      videoCount: number;
+      audioCount: number;
+      documentCount: number;
+      totalSize: number;
+    };
+
+    db.close();
+
+    return {
+      totalCount: stats.totalCount || 0,
+      imageCount: stats.imageCount || 0,
+      videoCount: stats.videoCount || 0,
+      audioCount: stats.audioCount || 0,
+      documentCount: stats.documentCount || 0,
+      otherCount:
+        (stats.totalCount || 0) -
+        (stats.imageCount || 0) -
+        (stats.videoCount || 0) -
+        (stats.audioCount || 0) -
+        (stats.documentCount || 0),
+      totalSize: stats.totalSize || 0,
+    };
+  } catch (e) {
+    db.close();
+    throw e;
+  }
+}
+
+export interface LinkWithMeta {
+  id: number;
+  url: string;
+  domain: string;
+  messageText: string;
+  date: string;
+  contact: string;
+  isFromMe: boolean;
+}
+
+export async function getLinksWithMeta(limit = 100): Promise<LinkWithMeta[]> {
+  const db = getDb();
+  if (!db) throw new Error("Cannot access database");
+
+  try {
+    const messages = db
+      .prepare(
+        `
+      SELECT 
+        m.ROWID as id,
+        m.text,
+        datetime(m.date/1000000000 + 978307200, 'unixepoch', 'localtime') as date,
+        COALESCE(h.id, 'Unknown') as contact,
+        m.is_from_me as isFromMe
+      FROM message m
+      LEFT JOIN handle h ON m.handle_id = h.ROWID
+      WHERE m.text IS NOT NULL 
+        AND (m.text LIKE '%http://%' OR m.text LIKE '%https://%')
+      ORDER BY m.date DESC
+      LIMIT ?
+    `
+      )
+      .all(limit) as {
+      id: number;
+      text: string;
+      date: string;
+      contact: string;
+      isFromMe: number;
+    }[];
+
+    db.close();
+
+    const urlRegex = /(https?:\/\/[^\s<>"{}|\\^`[\]]+)/gi;
+
+    const links: LinkWithMeta[] = [];
+    for (const m of messages) {
+      const matches = m.text.match(urlRegex);
+      if (matches) {
+        for (const url of matches) {
+          try {
+            const urlObj = new URL(url);
+            links.push({
+              id: m.id,
+              url: url,
+              domain: urlObj.hostname.replace(/^www\./, ""),
+              messageText: m.text,
+              date: m.date,
+              contact: m.contact,
+              isFromMe: m.isFromMe === 1,
+            });
+          } catch {
+            // Invalid URL, skip
+          }
+        }
+      }
+    }
+
+    return links;
   } catch (e) {
     db.close();
     throw e;

@@ -187,23 +187,86 @@ export async function resolveContactStats(
 ): Promise<ResolvedContactStats[]> {
   const lookup = await buildContactLookup();
 
-  return stats.map((s) => {
+  // Group stats by resolved contact ID to merge same-person entries
+  const mergedStats = new Map<
+    string,
+    {
+      contactId: string;
+      identifiers: string[];
+      displayName: string;
+      photoData: string | null;
+      total: number;
+      sent: number;
+      received: number;
+      firstMessageDate: string | null;
+      lastMessageDate: string | null;
+    }
+  >();
+
+  for (const s of stats) {
     const resolved =
       lookup.get(s.contact) ||
       lookup.get(normalizePhone(s.contact)) ||
       lookup.get(normalizeEmail(s.contact));
 
-    return {
-      contact: s.contact,
-      displayName: resolved?.fullName || formatPhoneNumber(s.contact),
-      photoData: resolved?.photoData || null,
-      total: s.total,
-      sent: s.sent,
-      received: s.received,
-      firstMessageDate: s.first_message_date,
-      lastMessageDate: s.last_message_date,
-    };
-  });
+    // Use contact ID as merge key, or the raw identifier if not resolved
+    const mergeKey = resolved?.id || s.contact;
+    const existing = mergedStats.get(mergeKey);
+
+    if (existing) {
+      // Merge stats for same person
+      existing.identifiers.push(s.contact);
+      existing.total += s.total;
+      existing.sent += s.sent;
+      existing.received += s.received;
+
+      // Keep earliest first message date
+      if (s.first_message_date) {
+        if (
+          !existing.firstMessageDate ||
+          new Date(s.first_message_date) < new Date(existing.firstMessageDate)
+        ) {
+          existing.firstMessageDate = s.first_message_date;
+        }
+      }
+
+      // Keep latest last message date
+      if (s.last_message_date) {
+        if (
+          !existing.lastMessageDate ||
+          new Date(s.last_message_date) > new Date(existing.lastMessageDate)
+        ) {
+          existing.lastMessageDate = s.last_message_date;
+        }
+      }
+    } else {
+      mergedStats.set(mergeKey, {
+        contactId: mergeKey,
+        identifiers: [s.contact],
+        displayName: resolved?.fullName || formatPhoneNumber(s.contact),
+        photoData: resolved?.photoData || null,
+        total: s.total,
+        sent: s.sent,
+        received: s.received,
+        firstMessageDate: s.first_message_date,
+        lastMessageDate: s.last_message_date,
+      });
+    }
+  }
+
+  // Convert to array and sort by total messages
+  return Array.from(mergedStats.values())
+    .sort((a, b) => b.total - a.total)
+    .map((m) => ({
+      contact: m.identifiers[0], // Primary identifier
+      displayName: m.displayName,
+      photoData: m.photoData,
+      total: m.total,
+      sent: m.sent,
+      received: m.received,
+      firstMessageDate: m.firstMessageDate,
+      lastMessageDate: m.lastMessageDate,
+    }));
 }
 
 function formatPhoneNumber(identifier: string): string {

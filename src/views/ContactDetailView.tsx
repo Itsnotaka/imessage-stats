@@ -1,10 +1,10 @@
-import { ArrowLeft, Send, ArrowDownToLine, Link2, Image } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "src/components/ui/avatar";
-import { Button } from "src/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "src/components/ui/card";
-import { ScrollArea } from "src/components/ui/scroll-area";
-import { StatCard } from "src/components/dashboard/StatCard";
-import { useSharedLinks, usePhotosSent } from "src/lib/queries";
+import { ArrowLeft, Send, ArrowDownToLine, Link2, Image, Video, Music, FileText } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { StatCard } from "@/components/dashboard/StatCard";
+import { useSharedLinks, usePhotosSent, useContactMediaStats } from "@/lib/queries";
 
 interface ResolvedContact {
   contact: string;
@@ -25,6 +25,7 @@ interface ContactDetailViewProps {
 export function ContactDetailView({ contact, onBack }: ContactDetailViewProps) {
   const { data: sharedLinks } = useSharedLinks(contact.contact);
   const { data: photosSent } = usePhotosSent(contact.contact);
+  const { data: mediaStats } = useContactMediaStats(contact.contact, true);
 
   const initials = contact.displayName
     .split(" ")
@@ -143,16 +144,40 @@ export function ContactDetailView({ contact, onBack }: ContactDetailViewProps) {
               <CardHeader className="border-b pb-4">
                 <div className="flex items-center gap-2">
                   <Image className="h-4 w-4 text-muted-foreground" />
-                  <CardTitle className="text-base font-medium">Photos Shared</CardTitle>
+                  <CardTitle className="text-base font-medium">Media Shared</CardTitle>
                 </div>
               </CardHeader>
               <CardContent className="pt-4">
-                {!photosSent || photosSent.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">No photos shared</p>
+                {!mediaStats || (mediaStats.sent === 0 && mediaStats.received === 0) ? (
+                  <p className="text-sm text-muted-foreground">No media shared</p>
                 ) : (
-                  <div className="space-y-2">
-                    <p className="text-2xl font-semibold tabular-nums">{photosSent.length}</p>
-                    <p className="text-sm text-muted-foreground">photos sent to this contact</p>
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">You sent</span>
+                      <span className="text-lg font-semibold tabular-nums">{mediaStats.sent}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-muted-foreground">They sent</span>
+                      <span className="text-lg font-semibold tabular-nums">{mediaStats.received}</span>
+                    </div>
+                    <div className="border-t border-border pt-4 grid grid-cols-2 gap-3">
+                      <div className="flex items-center gap-2">
+                        <Image className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-sm">{mediaStats.images} images</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Video className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-sm">{mediaStats.videos} videos</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Music className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-sm">{mediaStats.audio} audio</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <FileText className="h-3.5 w-3.5 text-muted-foreground" />
+                        <span className="text-sm">{mediaStats.other} other</span>
+                      </div>
+                    </div>
                   </div>
                 )}
               </CardContent>

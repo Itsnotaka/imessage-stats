@@ -1,4 +1,4 @@
-import { cn } from "src/lib/utils";
+import { cn } from "@/lib/utils";
 
 interface EmojiListProps {
   emojis: [string, number][];
@@ -12,7 +12,7 @@ export function EmojiList({ emojis, className }: EmojiListProps) {
     <div className={cn("space-y-2", className)}>
       {emojis.slice(0, 5).map(([emoji, count], index) => (
         <div key={emoji} className="flex items-center gap-3">
-          <span className="text-xl">{emoji}</span>
+          <span className="text-2xl emoji">{emoji}</span>
           <div className="flex-1">
             <div className="flex items-center justify-between mb-1">
               <span className="text-xs text-muted-foreground">#{index + 1}</span>

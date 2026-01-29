@@ -1,8 +1,8 @@
 import { useState, useMemo } from "react";
 import { Search } from "lucide-react";
-import { Input } from "src/components/ui/input";
-import { ContactRow } from "src/components/dashboard/ContactRow";
-import { ScrollArea } from "src/components/ui/scroll-area";
+import { Input } from "@/components/ui/input";
+import { ContactRow } from "@/components/dashboard/ContactRow";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface ResolvedContact {
   contact: string;

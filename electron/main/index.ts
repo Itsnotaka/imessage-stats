@@ -15,9 +15,13 @@ import {
   getSharedLinks,
   getCommitments,
   getPhotosSent,
+  getContactMediaStats,
   getLastTexted,
   getTopicDiscussions,
   getRestaurantRecommendations,
+  getAttachments,
+  getAttachmentStats,
+  getLinksWithMeta,
 } from "./imessage-db";
 import {
   getContacts,
@@ -26,6 +30,7 @@ import {
   buildContactLookup,
   clearContactCache,
 } from "./contacts-db";
+import { DEFAULT_BLOCKLIST, filterBlockedContacts } from "./blocklist";
 
 let mainWindow: BrowserWindow | null = null;
 
@@ -75,7 +80,10 @@ app.whenReady().then(() => {
   // IPC Handlers
   ipcMain.handle("check-permissions", checkPermissions);
   ipcMain.handle("get-stats", getStats);
-  ipcMain.handle("get-top-contacts", (_, limit: number) => getTopContacts(limit));
+  ipcMain.handle("get-top-contacts", async (_, limit: number) => {
+    const contacts = await getTopContacts(limit + DEFAULT_BLOCKLIST.length);
+    return filterBlockedContacts(contacts, DEFAULT_BLOCKLIST).slice(0, limit);
+  });
   ipcMain.handle("get-monthly-stats", getMonthlyStats);
   ipcMain.handle("get-hourly-stats", getHourlyStats);
   ipcMain.handle("get-day-of-week-stats", getDayOfWeekStats);
@@ -85,9 +93,15 @@ app.whenReady().then(() => {
   ipcMain.handle("get-shared-links", (_, contact?: string) => getSharedLinks(contact));
   ipcMain.handle("get-commitments", getCommitments);
   ipcMain.handle("get-photos-sent", (_, contact?: string) => getPhotosSent(contact));
+  ipcMain.handle("get-contact-media-stats", (_, contact: string) => getContactMediaStats(contact));
   ipcMain.handle("get-last-texted", (_, contact: string) => getLastTexted(contact));
   ipcMain.handle("get-topic-discussions", (_, topic: string) => getTopicDiscussions(topic));
   ipcMain.handle("get-restaurant-recommendations", getRestaurantRecommendations);
+  ipcMain.handle("get-attachments", (_, limit?: number, offset?: number) =>
+    getAttachments(limit, offset)
+  );
+  ipcMain.handle("get-attachment-stats", getAttachmentStats);
+  ipcMain.handle("get-links-with-meta", (_, limit?: number) => getLinksWithMeta(limit));
 
   ipcMain.handle("open-system-preferences", () => {
     shell.openExternal("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles");
@@ -97,9 +111,11 @@ app.whenReady().then(() => {
   ipcMain.handle("get-contacts", getContacts);
   ipcMain.handle("resolve-contact", (_, identifier: string) => resolveContact(identifier));
   ipcMain.handle("get-top-contacts-resolved", async (_, limit: number) => {
-    const contacts = await getTopContacts(limit);
-    return resolveContactStats(contacts);
+    const contacts = await getTopContacts(limit + DEFAULT_BLOCKLIST.length);
+    const filtered = filterBlockedContacts(contacts, DEFAULT_BLOCKLIST).slice(0, limit);
+    return resolveContactStats(filtered);
   });
+  ipcMain.handle("get-blocklist", () => DEFAULT_BLOCKLIST);
   ipcMain.handle("build-contact-lookup", buildContactLookup);
   ipcMain.handle("clear-contact-cache", clearContactCache);
 

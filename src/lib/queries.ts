@@ -253,3 +253,78 @@ export function useTopContactsResolved(enabled: boolean, limit = 100) {
     enabled,
   });
 }
+
+// Attachments
+export interface Attachment {
+  id: number;
+  filename: string;
+  filepath: string;
+  mimeType: string;
+  size: number;
+  date: string;
+  contact: string;
+  isFromMe: boolean;
+}
+
+export interface AttachmentStats {
+  totalCount: number;
+  imageCount: number;
+  videoCount: number;
+  audioCount: number;
+  documentCount: number;
+  otherCount: number;
+  totalSize: number;
+}
+
+export function useAttachments(enabled: boolean, limit = 100, offset = 0) {
+  return useQuery({
+    queryKey: ["attachments", limit, offset],
+    queryFn: () => window.electron.getAttachments(limit, offset),
+    enabled,
+  });
+}
+
+export function useAttachmentStats(enabled: boolean) {
+  return useQuery({
+    queryKey: ["attachment-stats"],
+    queryFn: () => window.electron.getAttachmentStats(),
+    enabled,
+  });
+}
+
+// Links
+export interface LinkWithMeta {
+  id: number;
+  url: string;
+  domain: string;
+  messageText: string;
+  date: string;
+  contact: string;
+  isFromMe: boolean;
+}
+
+export function useLinksWithMeta(enabled: boolean, limit = 100) {
+  return useQuery({
+    queryKey: ["links-with-meta", limit],
+    queryFn: () => window.electron.getLinksWithMeta(limit),
+    enabled,
+  });
+}
+
+// Contact media stats
+export interface ContactMedia {
+  sent: number;
+  received: number;
+  images: number;
+  videos: number;
+  audio: number;
+  other: number;
+}
+
+export function useContactMediaStats(contact: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ["contact-media-stats", contact],
+    queryFn: () => window.electron.getContactMediaStats(contact),
+    enabled: enabled && !!contact,
+  });
+}
